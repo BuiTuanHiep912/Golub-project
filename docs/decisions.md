@@ -555,3 +555,4 @@ tái lập được và truy ngược về nguồn.
 | 12/11/2026 | 2.4: bộ file lỗi mẫu sinh bằng code (`--demo`), F8 chất lượng theo lô, F10 bản cuối trên tầng curated theo style guide; mọi bước học chỉ dùng 38 mẫu huấn luyện | ADR-031 | TV2 |
 | 14/11/2026 | 2.5: Chú giải 50 gen đặc trưng phân biệt ALL/AML (`gene_annotations.csv`) theo hợp đồng ADR-051 | ADR-060 | TV5 |
 | 15/11/2026 | 2.5: Tái thiết kế trực quan hóa Golub et al. (1999) Fig 2, Fig 3A và Fig 4 (`src/viz_redesign.py`) | ADR-061 | TV5 |
+| 29/11/2026 | Xóa hình `F11_final_model_roc_cm_*` (TV2) để mã F11 chỉ dùng cho hình kết quả Golub trên tập kiểm tra (TV1, `src/viz_golub.py`); `plot_roc_cm()` chỉ vẽ để xem, không lưu file | ADR-009 | TV1 |

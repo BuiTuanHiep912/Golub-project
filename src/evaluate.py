@@ -23,7 +23,8 @@ minh họa (lọc gen Dudoit → chuẩn hóa → 50 gen → logistic): 4 sơ đ
 và thí nghiệm selection bias. Theo quy ước dữ liệu của ADR-014, mọi bước HỌC (nested_cv, wrong_cv,
 selection bias) chỉ dùng 38 mẫu huấn luyện; 34 mẫu kiểm tra chỉ dùng để chấm original_split (ADR-031).
 Ghi results/metrics/summary_evaluation.csv, summary_selection_bias.csv, selection_bias_runs.csv +
-hình F10 (selection bias) và F11 (ROC + ma trận nhầm lẫn) vào results/figures/report|slides/.
+hình F10 (selection bias) vào results/figures/report|slides/. F11 là hình của TV1
+(src/viz_golub.py); plot_roc_cm() ở đây chỉ vẽ ROC + ma trận nhầm lẫn để xem, không lưu file.
 """
 from __future__ import annotations
 
@@ -252,7 +253,7 @@ def evaluate(pipeline, X: pd.DataFrame, y, scheme: str, seeds=None, split=None, 
                       auc, sensitivity, specificity, accuracy + Wilson CI, n_uncertain
         config      : cấu hình đã chạy (để ghi vào runs.parquet)
         predictions : dự đoán theo mẫu (sample_id, y_true, y_pred, score) — cần cho McNemar,
-                      ROC (F11) và phân tích lỗi (TV5)
+                      ROC và phân tích lỗi (TV5)
 
     bal_acc_sd là NaN khi chỉ có một ước lượng (original_split/loocv với một seed).
     """
@@ -380,7 +381,7 @@ def summarize_selection_bias(runs: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Hình F10, F11 (theo docs/style_guide.md qua src/viz.py — ADR-031)
+# Hình F10 và ROC + ma trận nhầm lẫn (theo docs/style_guide.md qua src/viz.py — ADR-031)
 # ---------------------------------------------------------------------------
 _SB_ORDER = [("real", "correct"), ("real", "wrong"), ("permuted", "correct"), ("permuted", "wrong")]
 _SB_LABELS = {"real": "Nhãn thật", "permuted": "Nhãn hoán vị", "correct": "CV đúng", "wrong": "CV sai"}
@@ -449,7 +450,7 @@ def _roc_cm_figure(y_true, y_pred, score, model_name: str, mode: str = "report")
     cm = confusion_counts(y_true, y_pred)
     ax2.imshow(cm.to_numpy(), cmap=SEQUENTIAL_CMAP, vmin=0)
     vmax = cm.to_numpy().max()
-    for (r, c), v in np.ndenumerate(cm.to_numpy()):   # số đếm ghi trực tiếp (kế hoạch F11)
+    for (r, c), v in np.ndenumerate(cm.to_numpy()):   # số đếm ghi trực tiếp
         ax2.text(c, r, str(v), ha="center", va="center", color="black" if v > vmax / 2 else "white")
     ax2.set_xticks(range(cm.shape[1]), [str(c) for c in cm.columns])
     ax2.set_yticks(range(cm.shape[0]), [str(r) for r in cm.index])
@@ -461,19 +462,14 @@ def _roc_cm_figure(y_true, y_pred, score, model_name: str, mode: str = "report")
     return fig
 
 
-def plot_roc_cm(y_true, y_pred, score, model_name: str = "baseline", base_dir=None) -> list:
-    """Hình F11: đường ROC + ma trận nhầm lẫn của một mô hình (AML là lớp dương).
+def plot_roc_cm(y_true, y_pred, score, model_name: str = "baseline", mode: str = "report") -> plt.Figure:
+    """Đường ROC + ma trận nhầm lẫn của một mô hình (AML là lớp dương), chỉ để xem trong notebook.
 
     Dự đoán "uncertain" hiện thành cột riêng của ma trận nhầm lẫn (xem confusion_counts).
-    Theo lịch giai đoạn 2 (ADR-014), F11 bản cuối do TV1 vẽ cho weighted voting bằng chính hàm
-    này. Trả về [đường dẫn report, slide]; base_dir như plot_selection_bias.
+    Không lưu file: mã F11 đã dành cho hình kết quả Golub trên tập kiểm tra của TV1
+    (src/viz_golub.py); bản F11_final_model_roc_cm_* cũ đã xóa ngày 29/11/2026.
     """
-    paths = []
-    for mode in MODES:
-        fig = _roc_cm_figure(y_true, y_pred, score, model_name, mode=mode)
-        paths.append(save_figure(fig, "F11_final_model_roc_cm", mode, base_dir))
-        plt.close(fig)
-    return paths
+    return _roc_cm_figure(y_true, y_pred, score, model_name, mode=mode)
 
 
 # ---------------------------------------------------------------------------
@@ -569,9 +565,7 @@ def main(argv=None) -> None:
     print(f"\nĐã ghi {METRICS_DIR}/summary_evaluation.csv, summary_selection_bias.csv, selection_bias_runs.csv")
 
     figs = plot_selection_bias(runs)
-    figs += plot_roc_cm(test["predictions"]["y_true"], test["predictions"]["y_pred"],
-                        test["predictions"]["score"], model_name="LogReg 50 gen (pipeline minh họa)")
-    print("Đã ghi hình F10/F11:\n  " + "\n  ".join(str(p) for p in figs))
+    print("Đã ghi hình F10:\n  " + "\n  ".join(str(p) for p in figs))
 
 
 if __name__ == "__main__":

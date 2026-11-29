@@ -9,7 +9,7 @@ Hình do module này vẽ (công việc 1.4; F01, F04d chuyển từ notebook 02
   F03  boxplot theo từng mẫu              F04d PCA theo nguồn và loại mô (batch effect)
                                           F04e tương quan giữa các mẫu + phân cụm phân cấp
 Hình do người khác vẽ (giữ nguyên tên file):
-  F10, F11 (TV2, src/evaluate.py) · F05–F09, F12 chưa có (chờ kết quả giai đoạn 2).
+  F10 (TV2, src/evaluate.py) · F11, F12 (TV1, src/viz_golub.py) · F05–F09 chưa có.
 
 Quy ước dùng chung:
   - Mọi hàm `plot_*` / `pca_scatter` nhận `mode="report"` (chữ 10 pt, 300 dpi) hoặc `mode="slide"`
@@ -737,7 +737,7 @@ def main() -> None:
     out = METRICS_DIR / "eda_summary.json"
     out.write_text(json.dumps(eda_summary(Xraw, Xl, Xf, samples), ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Đã vẽ {len(paths)} hình (F01, F02, F02b, F03, F04a–F04e) và ghi {out.name}.")
-    print("Chưa thuộc module này: F10, F11 (TV2, evaluate.py); F05–F09, F12 chờ giai đoạn 2.")
+    print("Chưa thuộc module này: F10 (TV2, evaluate.py); F11, F12 (TV1, viz_golub.py); F05–F09 chưa có.")
 
 
 if __name__ == "__main__":
