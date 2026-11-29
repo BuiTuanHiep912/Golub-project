@@ -521,6 +521,26 @@ tái lập được và truy ngược về nguồn.
   4. **Quy chuẩn đồ họa:** Đủ 2 phiên bản `report` (300 dpi) và `slide` (150 dpi) lưu tại `results/figures/report/` và `results/figures/slides/`. Bảng màu Okabe-Ito: ALL (`#0072B2`), AML (`#E69F00`).
 - **Kiểm thử:** `tests/test_viz_redesign.py` kiểm tra dữ liệu train/test, các panel, thống kê dự đoán và tám tệp hình.
 
+## ADR-071 — Dashboard đọc kho DuckDB và hàm thật; bỏ dữ liệu giả (công việc 2.6)
+- **Ngày:** 29/11/2026 · **Người đề xuất / quyết định:** TV6
+- **Bối cảnh:** tuần 1, khung app chạy bằng `app/components/mock_data.py` (biến `GOLUB_APP_DATA=mock|real`) vì các hàm
+  chưa có. Đến 29/11 mọi hàm đã lên main (2.1–2.5). Nhánh `real` cũ đọc `load_golub()` và báo lỗi `columns overlap:
+  qc_outlier` (TV4 báo ở handover 2.2); cột của `ingest_batches()` thật khác bản giả; mẫu mới ở thang MAS4 gốc được
+  đặt thẳng lên PCA log10 (TV1, TV2 báo ở handover 2.1, 2.4).
+- **Quyết định:**
+  - `backend.py` chỉ còn đường dữ liệu thật: đọc kho `golub.duckdb` (`fact_expression`, `dim_sample`, `dim_batch`,
+    `fact_qc`) bằng kết nối chỉ đọc, mở rồi đóng ngay; chỉ chọn và gộp cột có sẵn (trung vị theo lô như
+    `sql/02_chat_luong_theo_lo.sql`). Hàm của TV1/TV2/TV4 được chuyển tiếp nguyên giao diện. Xóa `mock_data.py`
+    và biến `GOLUB_APP_DATA`.
+  - Mẫu mới: `threshold_log10()` của `src.preprocess` trước khi chiếu lên PCA; `patient_profile(values=…)` vẫn nhận
+    thang gốc như TV1 quy định.
+  - Màn hình Hồ sơ bệnh nhân có ô tải file riêng (kế hoạch D.3: bệnh nhân kiểm tra "được tải lên như file mẫu mới");
+    hai ô tải file cho chọn thêm file demo của TV2 trong `data/demo/`. Màn hình Chất lượng thêm thẻ Kiểm tra lô mới
+    (`ingest_batches(extra_files=…)`) để demo lô bị chặn; dashboard không ghi gì vào kho.
+  - Kho chưa dựng thì trang hiện lệnh `make data ingest warehouse` thay vì traceback.
+- **Hệ quả:** `tests/test_app_smoke.py` chạy trên dữ liệu thật (23 test), cần đã dựng kho và sinh file demo; thiếu thì
+  báo lỗi kèm lệnh, không bỏ qua (cùng quy ước `test_ingest.py`).
+
 ## Nhật ký nhanh (mục 5.2 kế hoạch)
 
 | Ngày | Quyết định | Lý do | Người quyết định |
@@ -556,3 +576,4 @@ tái lập được và truy ngược về nguồn.
 | 14/11/2026 | 2.5: Chú giải 50 gen đặc trưng phân biệt ALL/AML (`gene_annotations.csv`) theo hợp đồng ADR-051 | ADR-060 | TV5 |
 | 15/11/2026 | 2.5: Tái thiết kế trực quan hóa Golub et al. (1999) Fig 2, Fig 3A và Fig 4 (`src/viz_redesign.py`) | ADR-061 | TV5 |
 | 29/11/2026 | Xóa hình `F11_final_model_roc_cm_*` (TV2) để mã F11 chỉ dùng cho hình kết quả Golub trên tập kiểm tra (TV1, `src/viz_golub.py`); `plot_roc_cm()` chỉ vẽ để xem, không lưu file | ADR-009 | TV1 |
+| 29/11/2026 | 2.6: dashboard đọc kho DuckDB và hàm thật của TV1/TV2/TV4, bỏ dữ liệu giả; mẫu mới threshold + log10 trước khi lên PCA | ADR-071 | TV6 |

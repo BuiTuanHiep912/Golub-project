@@ -1,6 +1,7 @@
 """Màn hình Hồ sơ bệnh nhân (bác sĩ).
 
-Giao diện: TV6 (2.6). Dữ liệu: src/patient.py của TV1 (2.1), validate_new_sample của TV2 (2.4) — qua backend.py.
+Giao diện: TV6 (2.6). Dữ liệu: src/patient.py của TV1 (2.1), validate_new_sample của TV2 (2.4), kho DuckDB
+của TV3 (2.3) — qua backend.py.
 Nội dung theo kế hoạch mục D.3: thông tin mẫu, gợi ý chẩn đoán kèm độ tin cậy, lý do, vị trí trên bản đồ PCA,
 5 bệnh nhân tương tự, lưu ý sử dụng.
 Quy ước: 38 bệnh nhân huấn luyện là dữ liệu tham chiếu; 34 bệnh nhân kiểm tra đóng vai bệnh nhân mới.
@@ -24,25 +25,41 @@ X_ref, S_ref = X.loc[ref_ids], samples.loc[ref_ids]
 test_ids = [int(i) for i in samples.index[samples["split"] == "test"]]
 
 # ---- Chọn bệnh nhân ----
-new = st.session_state.get("new_sample")
-options = ["Bệnh nhân kiểm tra có sẵn"] + (["Mẫu mới đã tải lên"] if new else [])
+options = ["Bệnh nhân kiểm tra có sẵn", "Tải file mẫu mới"]
 c_src, c_pick = st.columns([2, 3])
-mode = c_src.radio("Nguồn bệnh nhân", options, horizontal=True)
-sample_id, values, key = None, None, ""
+mode = c_src.radio("Nguồn bệnh nhân", options, horizontal=True,
+                   index=1 if st.session_state.get("new_sample") else 0)
+sample_id, values, new, key = None, None, None, ""
 if mode == options[0]:
     sample_id = c_pick.selectbox("Mã bệnh nhân (34 người, đóng vai bệnh nhân mới)", test_ids,
                                  index=test_ids.index(52) if 52 in test_ids else 0)
     key = f"id{sample_id}"
 else:
-    values = new["values"]
-    c_pick.write(f"File: **{new['name']}**")
+    with c_pick:
+        name, data = ui.pick_file("sample", "File kết quả chip (CSV: cột probe_id, value)", "patient")
+    if name is not None:
+        result = backend.check_new_sample(name, data)          # validate_new_sample của TV2
+        if not result["ok"]:
+            st.error(f"**{name}** bị chặn ở bước kiểm tra, không tạo hồ sơ. Lý do:", icon="⛔")
+            for msg in result["errors"]:
+                st.markdown(f"- {msg}")
+            ui.page_footer()
+            st.stop()
+        st.session_state["new_sample"] = {"name": name, "values": result["values"], "warnings": result["warnings"]}
+    new = st.session_state.get("new_sample")
+    if not new:
+        st.info("Tải file kết quả chip của bệnh nhân (hoặc chọn file demo) để xem hồ sơ. File được kiểm tra định dạng "
+                "và chất lượng trước, giống màn hình Chất lượng dữ liệu.", icon="📄")
+        ui.page_footer()
+        st.stop()
+    values = new["values"]                                      # thang MAS4 gốc
+    st.caption(f"Đang xem mẫu mới: **{new['name']}** (đã qua kiểm tra định dạng).")
     key = f"new:{new['name']}"
-if not new:
-    st.caption("Muốn xem hồ sơ của một mẫu mới: tải file ở màn hình Chất lượng dữ liệu, mẫu hợp lệ sẽ xuất hiện ở đây.")
 
 profile = backend.patient_profile(sample_id=sample_id) if sample_id is not None else backend.patient_profile(values=values)
 pred, ps = profile["prediction"], float(profile["ps"])
-x_pat = X.loc[sample_id] if sample_id is not None else values
+# Bản đồ PCA dùng thang log10 của kho; mẫu mới phải threshold + log10 trước (ghi chú bàn giao 2.1, 2.4)
+x_pat = X.loc[sample_id] if sample_id is not None else backend.to_log10(values)
 
 # ---- Thông tin mẫu và cảnh báo ----
 st.subheader("Thông tin mẫu")
@@ -117,3 +134,5 @@ st.dataframe(sim, hide_index=True, width="stretch",
 # ---- Lưu ý sử dụng ----
 st.info("**Lưu ý sử dụng.** Công cụ hỗ trợ nghiên cứu, không thay thế chẩn đoán lâm sàng. "
         "Dữ liệu tham chiếu chỉ có ALL trẻ em.", icon="ℹ️")
+
+ui.page_footer("Mô hình và hồ sơ: golub_wv.py, patient.py (TV1); kiểm tra file: ingest.py (TV2).")
