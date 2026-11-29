@@ -73,8 +73,11 @@ Bảng Okabe–Ito, an toàn với người mù màu.
 | F04a, F04b, F04c | Scree; PCA theo lớp và nhóm con; PCA/t-SNE/UMAP | TV6 | `src/viz.py` |
 | F04d | PCA tô theo nguồn và loại mô (batch effect) | TV1, vẽ lại TV6 (2.6) | `src/viz.py` (`plot_pca_batch`) |
 | F04e | Tương quan giữa các mẫu + phân cụm phân cấp | TV6 | `src/viz.py` |
-| F05–F09, F12 | chưa có | | chờ giai đoạn 2 |
-| F10, F11 | Selection bias; ROC + ma trận nhầm lẫn | TV2 | `src/evaluate.py` |
+| F05–F09 | chưa có | | chờ giai đoạn 2 |
+| F10 | Selection bias | TV2 | `src/evaluate.py` |
+| F11, F12 | Kết quả Golub 50 gen trên tập kiểm tra; PS theo nguồn | TV1 | `src/viz_golub.py` |
+
+Hình `F11_final_model_roc_cm_*` cũ (TV2, ROC + ma trận nhầm lẫn của pipeline minh họa) đã xóa ngày 29/11/2026 để không trùng mã F11; `plot_roc_cm()` vẫn còn trong `evaluate.py` nhưng chỉ vẽ để xem, không lưu file.
 
 F04d giữ nguyên tên TV1 đã đặt (không trùng với F04a–c, F04e của 1.4).
 
@@ -103,5 +106,5 @@ save_figure(fig, "F04x_ten_ngan", "report")                              # -> re
 
 ## 7. Việc còn lại / không nhất quán cần xử lý ở công việc 2.6
 
-- `F10`, `F11` (TV2) đang dùng màu `#2b7bba`/`#c0392b`, chữ 9 pt (báo cáo) và 17 pt (slide): khác bảng ở mục 1–2. Sẽ chuyển sang `viz.py` (ADR-009).
+- `F10` (TV2) đang dùng màu `#2b7bba`/`#c0392b`, chữ 9 pt (báo cáo) và 17 pt (slide): khác bảng ở mục 1–2. Sẽ chuyển sang `viz.py` (ADR-009).
 - ~~`F01`, `F04d` (TV1) vẽ rộng 10–11 in~~: đã vẽ lại bằng `viz.py` ở 2.6 tuần 2 (22/11), rộng 6,5 in; F04d đổi màu loại mô để không trùng màu St-Jude (ADR-070).
