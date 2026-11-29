@@ -68,12 +68,15 @@ Mô tả đầy đủ từng tầng và từng cột: `docs/data_dictionary.md`.
 
 ## Dashboard (công việc 2.6, TV6)
 ```bash
-make app                                # mở dashboard; mặc định dùng DỮ LIỆU GIẢ (khung giao diện)
-GOLUB_APP_DATA=real make app            # dùng hàm thật của TV1/TV2/TV4 khi đã bàn giao (Windows: set GOLUB_APP_DATA=real)
-python3 -m pytest tests/test_app_smoke.py
+make data ingest warehouse              # một lần: dựng các tầng dữ liệu và kho DuckDB (Windows: python run_all.py data ingest warehouse)
+python -m src.ingest --demo             # sinh 13 file demo (mẫu hợp lệ, file lỗi cố ý, lô bị chặn) vào data/demo/
+make app                                # mở dashboard (Windows: python run_all.py app)
+python -m pytest tests/test_app_smoke.py
 ```
-Trang chỉ gọi hàm qua `app/components/backend.py`; dữ liệu giả nằm ở `app/components/mock_data.py` và trùng định dạng
-với giao diện đã khóa (mục 4 kế hoạch). Số liệu giả không được dùng trong báo cáo.
+Ba màn hình: **Chất lượng dữ liệu** (kỹ thuật viên), **Khám phá gen** (nhà nghiên cứu), **Hồ sơ bệnh nhân** (bác sĩ).
+Mọi màn hình đọc cùng kho `data/warehouse/golub.duckdb` và chỉ gọi hàm của src/ qua `app/components/backend.py`.
+Kịch bản demo: ở màn hình Chất lượng dữ liệu hoặc Hồ sơ bệnh nhân, chọn file demo `mau_hop_le_52.csv` (hợp lệ) rồi một
+file `loi_*.csv` (bị chặn kèm lý do); thẻ Kiểm tra lô mới với `lo_loi_XYZ.csv` cho một lô bị chặn.
 
 ## Cấu trúc
 | Thư mục | Nội dung |

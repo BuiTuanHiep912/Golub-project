@@ -3,8 +3,8 @@
 Màu, hình điểm lấy từ src/viz.py (CLASS_COLORS, SOURCE_COLORS, ...), không ghi cứng. Hàm nhận DataFrame
 và trả về đối tượng Altair; việc đọc dữ liệu là của backend.py.
 
-Hình tĩnh F03 (boxplot từng mẫu) và F04e (tương quan giữa các mẫu) dùng thẳng hàm matplotlib của viz.py.
-Hàm vẽ biểu hiện một gen của TV4 (công việc 2.2) sẽ thay `gene_strip` khi bàn giao.
+Hình tĩnh F03, F04e (viz.py) và F8 (viz_ingest.py) dùng thẳng hàm matplotlib; biểu đồ gen của màn hình
+Khám phá gen là của TV4 (src/viz_gene.py), không nằm ở đây.
 """
 from __future__ import annotations
 
@@ -98,31 +98,11 @@ def _jitter(n: int, seed: int = 0) -> np.ndarray:
     return np.random.default_rng(seed).uniform(-0.28, 0.28, n)
 
 
-def gene_strip(values: pd.DataFrame, facet: str = "source", title: str = "") -> alt.Chart:
-    """Biểu hiện (log10) của một gen theo lớp, tách theo `facet` (source hoặc tissue); vạch ngang = trung vị."""
-    df = values.copy()
-    df["sample_id"] = df["sample_id"].astype(str)
-    df["jitter"] = _jitter(len(df))
-    base = alt.Chart().encode(x=alt.X("class:N", title=None, axis=alt.Axis(labelAngle=0)))
-    pts = base.mark_point(filled=True, size=70, stroke="black", strokeWidth=0.5, opacity=0.85).encode(
-        xOffset=alt.XOffset("jitter:Q"),
-        y=alt.Y("value:Q", title="Biểu hiện (log10)", scale=alt.Scale(zero=False)),
-        color=alt.Color("class:N", scale=scale("class"), legend=None),
-        shape=alt.Shape("class:N", scale=_shape_scale(), legend=None),
-        tooltip=_tooltips(df) + [alt.Tooltip("value:Q", title="log10", format=".2f")])
-    med = base.mark_tick(color="black", thickness=2.5, size=46).encode(
-        y=alt.Y("median_v:Q")).transform_joinaggregate(median_v="median(value)", groupby=["class", facet])
-    return (alt.layer(pts, med, data=df).properties(width=120, height=320)
-            .facet(column=alt.Column(f"{facet}:N", title=LABELS[facet], header=alt.Header(labelOrient="bottom",
-                                                                                          titleOrient="bottom")))
-            .properties(title=title))
-
-
 # ------------------------------------------------------------------------------------------------
 # Chất lượng dữ liệu
 # ------------------------------------------------------------------------------------------------
 BATCH_METRICS = {"median_log10": "Trung vị (log10)", "iqr_log10": "Độ trải IQR (log10)",
-                 "mean_corr": "Tương quan trung bình trong lô"}
+                 "median_corr_other": "Tương quan với mẫu lô khác"}
 
 
 def batch_metric_dots(batches: pd.DataFrame) -> alt.Chart:
