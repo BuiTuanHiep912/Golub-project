@@ -95,3 +95,21 @@ def test_connect_missing_warehouse(tmp_path, monkeypatch):
     monkeypatch.setattr(warehouse, "WAREHOUSE_PATH", tmp_path / "none.duckdb")
     with pytest.raises(FileNotFoundError, match="make warehouse"):
         warehouse.connect()
+
+
+def test_olap_queries(con):
+    """sql/03–06 (tuần 3): slice/dice, roll-up, drill-down một gen, truy vết một mẫu."""
+    sd = warehouse.run_sql("03_slice_dice", con)
+    assert sd["n_samples"].tolist() == [62, 71, 5, 27]
+    ru = warehouse.run_sql("04_rollup_mau", con)
+    assert ru.loc[ru["muc_gop"] == 0, "n_samples"].tolist() == [27, 11, 17, 3, 4, 5, 5]   # ô Bảng 2.4
+    assert ru.loc[ru["muc_gop"] == 3, "n_samples"].tolist() == [38, 34]
+    assert ru.loc[ru["muc_gop"] == 7, "n_samples"].item() == 72
+    g = warehouse.run_sql("05_gen_theo_lop_nguon", con, probe="M23197_at")   # CD33
+    assert g["n_samples"].sum() == 72 and len(g) == 5                        # 5 ô nguồn × lớp có mẫu
+    assert set(g["probe_id"]) == {"M23197_at"}
+    tv = warehouse.run_sql("06_truy_vet_mau", con, sample_id=21)
+    row = tv.iloc[0]
+    assert (row["batch_id"], row["batch_status"], bool(row["qc_outlier"]), row["n_values"]) == \
+        ("B1-DFCI", "passed", True, 7129)
+    assert warehouse.run_sql("06_truy_vet_mau", con, sample_id=999).empty
