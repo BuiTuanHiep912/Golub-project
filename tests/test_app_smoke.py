@@ -1,12 +1,10 @@
-"""Kiểm tra nhanh dashboard (TV6, công việc 2.6) bằng dữ liệu giả: 3 màn hình mở được, không lỗi.
+"""Kiểm tra dashboard (TV6, công việc 2.6) trên dữ liệu thật: 3 màn hình mở được, không lỗi, đúng số liệu của kho.
 
-Không cần dữ liệu thật hay hàm của TV1–TV5. Khi chuyển sang dữ liệu thật (GOLUB_APP_DATA=real), test
-định dạng ở dưới vẫn áp dụng cho hàm thật.
+Cần đã chạy `make data ingest warehouse` (kho data/warehouse/golub.duckdb) và `python -m src.ingest --demo`
+(file demo data/demo/). Thiếu thì test BÁO LỖI kèm lệnh cần chạy, không bỏ qua (cùng quy ước test_ingest.py).
 """
 from __future__ import annotations
 
-import io
-import os
 import sys
 from pathlib import Path
 
@@ -14,13 +12,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-os.environ.setdefault("GOLUB_APP_DATA", "mock")
 
-pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from app.components import mock_data as m  # noqa: E402
+from src.warehouse import WAREHOUSE_PATH  # noqa: E402
 
+DEMO_DIR = ROOT / "data" / "demo"
 PAGES = {
     "chat_luong": "app/pages/1_Chat_luong_du_lieu.py",
     "kham_pha_gen": "app/pages/2_Kham_pha_gen.py",
@@ -28,94 +25,161 @@ PAGES = {
 }
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _need_data():
+    if not WAREHOUSE_PATH.exists():
+        pytest.fail("Chưa có kho: chạy `python run_all.py data ingest warehouse` trước.")
+    if not (DEMO_DIR / "mau_hop_le_52.csv").exists():
+        pytest.fail("Chưa có file demo: chạy `python -m src.ingest --demo` trước.")
+
+
 def _run(rel: str) -> AppTest:
-    return AppTest.from_file(str(ROOT / rel), default_timeout=120).run()
+    return AppTest.from_file(str(ROOT / rel), default_timeout=240).run()
 
 
+def _ok(at: AppTest) -> None:
+    assert not at.exception, [e.message for e in at.exception]
+
+
+def _texts(elements) -> list[str]:
+    return [e.value for e in elements]
+
+
+@pytest.fixture(scope="module")
+def quality_page():
+    return _run(PAGES["chat_luong"])
+
+
+@pytest.fixture(scope="module")
+def patient_page():
+    return _run(PAGES["ho_so"])
+
+
+# ---- Mở được, không lỗi ----
 @pytest.mark.parametrize("name", PAGES)
 def test_page_runs_without_error(name):
-    at = _run(PAGES[name])
-    assert not at.exception, [e.value for e in at.exception]
+    _ok(_run(PAGES[name]))
 
 
 def test_home_runs():
-    at = _run("app/Home.py")
-    assert not at.exception
+    _ok(_run("app/Home.py"))
 
 
-def test_quality_page_kpis():
-    at = _run(PAGES["chat_luong"])
-    kpi = {mt.label: mt.value for mt in at.metric}
+# ---- Màn hình Chất lượng dữ liệu ----
+def test_quality_page_kpis_match_warehouse(quality_page):
+    kpi = {mt.label: mt.value for mt in quality_page.metric}
     assert kpi["Tổng số mẫu"] == "72"
-    assert kpi["Lô đạt kiểm tra"] == "3/4"
+    assert kpi["Lô đạt kiểm tra"] == "4/4"
     assert kpi["Mẫu bị gắn cờ"] == "1"
+    assert kpi["Tỷ lệ giá trị âm"].endswith("%")
 
 
-def test_gene_page_default_cd33():
+def test_quality_page_warns_sample_21_with_reason(quality_page):
+    msgs = [w for w in _texts(quality_page.warning) if "Mẫu 21" in w]
+    assert msgs and "tương quan" in msgs[0]          # lý do thật từ fact_qc, không phải chuỗi chung
+
+
+def test_quality_page_filter_by_lab():
+    at = _run(PAGES["chat_luong"])
+    at.multiselect[0].set_value(["St-Jude"]).run()
+    _ok(at)
+    kpi = {mt.label: mt.value for mt in at.metric}
+    assert kpi["Tổng số mẫu"] == "8" and kpi["Lô đạt kiểm tra"] == "1/1" and kpi["Mẫu bị gắn cờ"] == "0"
+
+
+@pytest.mark.parametrize("fname, ok", [("mau_hop_le_52.csv", True), ("loi_thieu_gen.csv", False),
+                                       ("loi_o_trong.csv", False), ("loi_da_log10.csv", False),
+                                       ("canh_bao_chip_lech.csv", True)])
+def test_upload_sample_demo_files(quality_page, fname, ok):
+    at = quality_page
+    at.selectbox(key="demo_sample").set_value(fname).run()
+    _ok(at)
+    if ok:
+        assert any("hợp lệ" in s for s in _texts(at.success))
+    else:
+        assert any("bị chặn" in e for e in _texts(at.error))
+
+
+@pytest.mark.parametrize("fname, blocked", [("lo_loi_XYZ.csv", True), ("lo_trung_ma.csv", True),
+                                            ("lo_hop_le_StJude.csv", False)])
+def test_check_new_batch_demo_files(quality_page, fname, blocked):
+    at = quality_page
+    at.selectbox(key="demo_sample").set_value("—").run()
+    at.selectbox(key="demo_batch").set_value(fname).run()
+    _ok(at)
+    errs = [e for e in _texts(at.error) if "bị chặn" in e]
+    assert bool(errs) == blocked
+
+
+# ---- Màn hình Khám phá gen ----
+def test_gene_page_default_cd33_with_notes():
     at = _run(PAGES["kham_pha_gen"])
+    _ok(at)
     assert {mt.label: mt.value for mt in at.metric}["Probe"] == "M23197_at"
+    infos = " ".join(_texts(at.info))
+    assert "bật/tắt" in infos                           # gene_reliability của TV4
+    assert "phép so sánh" in infos                      # robustness của TV4
 
 
 def test_gene_page_not_found_message():
     at = _run(PAGES["kham_pha_gen"])
     at.text_input(key="gene_query").set_value("khong_co_gen_nay").run()
-    assert not at.exception
-    assert any("Không tìm thấy" in w.value for w in at.warning)
+    _ok(at)
+    assert any("Không tìm thấy" in w for w in _texts(at.warning))
 
 
+def test_gene_page_unlabelled_batch_flags_sample_42():
+    at = _run(PAGES["kham_pha_gen"])
+    next(r for r in at.radio if r.label == "Lô đã có chẩn đoán?").set_value(
+        "Chưa: mẫu nào lệch khoảng tham chiếu?").run()
+    next(s for s in at.selectbox if s.label == "Lô (phòng lab)").set_value("DFCI").run()
+    _ok(at)
+    df = at.dataframe[-1].value
+    assert list(df["sample_id"].unique()) == [42]       # ví dụ demo trong ghi chú bàn giao 2.2
+
+
+# ---- Màn hình Hồ sơ bệnh nhân ----
 def test_patient_page_hides_truth_until_button():
     at = _run(PAGES["ho_so"])
-    assert not any("Chẩn đoán thật" in i.value for i in at.info)
+    assert not any("Chẩn đoán thật" in i for i in _texts(at.info))
     next(b for b in at.button if b.label == "Hiện chẩn đoán thật").click().run()
-    assert any("Chẩn đoán thật" in i.value for i in at.info)
+    assert any("Chẩn đoán thật" in i for i in _texts(at.info))
 
 
-def test_patient_page_uncertain_case():
+def test_patient_page_runs_for_every_test_patient(patient_page):
+    at = patient_page
+    ids = [int(i) for i in at.selectbox[0].options]
+    assert len(ids) == 34
+    for sid in ids:
+        at.selectbox[0].set_value(sid).run()
+        _ok(at)
+
+
+def test_new_sample_file_matches_existing_patient():
+    """File mẫu 52 (thang MAS4 gốc) cho cùng gợi ý và PS như bệnh nhân 52 có sẵn: chuyển thang đúng."""
     at = _run(PAGES["ho_so"])
-    at.selectbox[0].set_value(66).run()          # bệnh nhân tín hiệu yếu trong dữ liệu giả
-    assert any("Không chắc chắn" in w.value for w in at.warning)
+    by_id = {mt.label: mt.value for mt in at.metric}["Độ tin cậy (PS)"]
+    at.radio[0].set_value("Tải file mẫu mới").run()
+    at.selectbox(key="demo_patient").set_value("mau_hop_le_52.csv").run()
+    _ok(at)
+    assert {mt.label: mt.value for mt in at.metric}["Độ tin cậy (PS)"] == by_id
 
 
-# ---- Định dạng hàm (áp dụng cho dữ liệu giả; hàm thật phải trả cùng định dạng, mục 4 kế hoạch) ----
-def test_mock_ingest_batches_format():
-    df = m.ingest_batches()
-    assert {"batch_id", "source", "n_samples", "status", "reason"} <= set(df.columns)
-    assert set(df["status"]) <= {"passed", "blocked"}
-    assert list(df["batch_id"]) == list(m.BATCH_SOURCES)
+def test_new_sample_invalid_file_is_blocked():
+    at = _run(PAGES["ho_so"])
+    at.radio[0].set_value("Tải file mẫu mới").run()
+    at.selectbox(key="demo_patient").set_value("loi_khong_phai_so.csv").run()
+    _ok(at)
+    assert any("bị chặn" in e for e in _texts(at.error))
+    assert not any(mt.label == "Độ tin cậy (PS)" for mt in at.metric)
 
 
-def test_mock_validate_new_sample():
-    ok = m.validate_new_sample(io.BytesIO(m.make_sample_file("valid")))
-    assert ok["ok"] and ok["errors"] == [] and len(ok["values"]) == m.N_GENES
-    for kind in ("missing_genes", "blank"):
-        bad = m.validate_new_sample(io.BytesIO(m.make_sample_file(kind)))
-        assert not bad["ok"] and bad["errors"] and bad["values"] is None
-    assert set(ok) == {"ok", "errors", "warnings", "values"}
-
-
-def test_mock_patient_profile_format():
-    p = m.patient_profile(sample_id=52)
-    assert set(p) >= {"prediction", "ps", "votes", "similar"}
-    assert p["prediction"] in {"ALL", "AML", "uncertain"}
-    assert list(p["votes"].columns) == ["probe_id", "description", "value", "vote", "toward"]
-    assert list(p["similar"].columns) == ["sample_id", "correlation", "class"]
-    assert len(p["similar"]) == m.N_SIMILAR
-
-
-def test_mock_patient_profile_from_new_sample_matches_existing():
-    v = m.validate_new_sample(io.BytesIO(m.make_sample_file("valid", 52)))["values"]
-    assert m.patient_profile(values=v)["prediction"] == m.patient_profile(sample_id=52)["prediction"]
-
-
-def test_mock_reference_follows_convention():
-    X, s = m.reference_data()
-    assert X.shape == (72, m.N_GENES)
+# ---- backend: đọc kho đúng ----
+def test_reference_data_matches_curated_layer():
+    from app.components import backend
+    from src.load import load_golub
+    X, s = backend.reference_data()
+    Xc, sc = load_golub("curated")
+    assert X.shape == (72, 7129) and list(X.columns) == list(Xc.columns)
+    assert (abs(X - Xc.loc[X.index]) < 1e-9).all().all()
     assert (s["split"] == "train").sum() == 38 and (s["split"] == "test").sum() == 34
-
-
-def test_mock_gene_functions_format():
-    hits = m.find_gene("CD33")
-    assert list(hits.columns) == m.FIND_COLUMNS and hits["probe_id"].iloc[0] == "M23197_at"
-    stats = m.gene_stats("M23197_at")
-    assert {"class", "source", "tissue", "n", "mean", "median", "sd"} <= set(stats.columns)
-    assert m.ranking_table(10).shape[0] == 10

@@ -4,7 +4,8 @@ Công việc: 2.6 — Phụ trách: TV6 — Kế hoạch giai đoạn 2, mục 2
 Chạy: make app  (Windows: python run_all.py app)
 
 Quy tắc: các trang trong app/ chỉ GỌI hàm của src/ (ingest, gene_explorer, patient, warehouse) qua
-app/components/backend.py, không tự tính toán lại. Dữ liệu giả hay thật do biến GOLUB_APP_DATA quyết định.
+app/components/backend.py, không tự tính toán lại. Mọi trang đọc kho data/warehouse/golub.duckdb
+(dựng bằng `make data ingest warehouse`).
 """
 import sys
 from pathlib import Path
@@ -23,9 +24,8 @@ def home() -> None:
     st.title("Dữ liệu biểu hiện gen bạch cầu cấp ALL/AML")
     st.write("Trung tâm xét nghiệm nhận mẫu từ 4 phòng lab (DFCI, CALGB, St-Jude, CCG). "
              "Mọi màn hình đọc cùng một kho dữ liệu đã kiểm tra. Chọn màn hình theo vai trò của bạn.")
-    if backend.IS_MOCK:
-        st.warning("**Đang dùng DỮ LIỆU GIẢ**: đây là khung giao diện. Đặt `GOLUB_APP_DATA=real` để dùng hàm thật "
-                   "khi các việc 2.1–2.5 đã bàn giao.", icon="⚠️")
+    if not backend.WAREHOUSE_PATH.exists():
+        st.error(f"Chưa có kho dữ liệu. {backend.REBUILD_HINT}", icon="⛔")
 
     c1, c2, c3 = st.columns(3)
     with c1, st.container(border=True):

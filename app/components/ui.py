@@ -20,14 +20,18 @@ _CSS = """
 
 
 def page_header(title: str, role: str, question: str) -> None:
-    """Tiêu đề trang + vai trò người dùng + câu hỏi màn hình trả lời; cảnh báo khi đang dùng dữ liệu giả."""
+    """Tiêu đề trang + vai trò người dùng + câu hỏi màn hình trả lời. Dừng trang nếu chưa dựng kho."""
     st.markdown(_CSS, unsafe_allow_html=True)
     st.markdown(f'<span class="role-tag">{role}</span>', unsafe_allow_html=True)
     st.title(title)
     st.caption(question)
-    if backend.IS_MOCK:
-        st.warning("**Đang dùng DỮ LIỆU GIẢ** (khung giao diện, chờ hàm thật của TV1–TV5). "
-                   "Số liệu trên màn hình này không phải kết quả thật.", icon="⚠️")
+    backend.require_warehouse()
+
+
+def page_footer(extra: str = "") -> None:
+    """Chân trang: truy vết số liệu về kho và hàm tạo ra nó (mục tiêu 1 của đề tài)."""
+    st.divider()
+    st.caption(" ".join(s for s in (backend.warehouse_info(), extra) if s))
 
 
 def page_link(path: str, label: str, icon: str | None = None) -> None:
@@ -36,6 +40,26 @@ def page_link(path: str, label: str, icon: str | None = None) -> None:
         st.page_link(path, label=label, icon=icon)
     except Exception:  # noqa: BLE001 - trang chưa đăng ký trong st.navigation
         st.caption(f"→ {label}")
+
+
+def pick_file(kind: str, label: str, key: str) -> tuple[str | None, bytes | None]:
+    """File người dùng tải lên, hoặc một file demo của TV2 trong data/demo/ (để demo trên máy trình chiếu).
+
+    kind: 'sample' (một chip, probe_id,value) hoặc 'batch' (một lô). Trả (tên, bytes) hoặc (None, None).
+    """
+    up = st.file_uploader(label, type=["csv", "tsv", "txt"], key=f"up_{key}")
+    demos = backend.demo_files(kind)
+    demo = "—"
+    if demos:
+        demo = st.selectbox("…hoặc chọn file demo có sẵn (`data/demo/`)", ["—"] + [f.name for f in demos],
+                            key=f"demo_{key}")
+    else:
+        st.caption("Chưa có file demo: chạy `python -m src.ingest --demo` để sinh bộ file hợp lệ và lỗi cố ý.")
+    if up is not None:
+        return up.name, up.getvalue()
+    if demo != "—":
+        return demo, (backend.DEMO_DIR / demo).read_bytes()
+    return None, None
 
 
 def class_badge(label: str) -> str:
