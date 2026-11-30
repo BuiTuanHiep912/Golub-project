@@ -424,6 +424,31 @@ tái lập được và truy ngược về nguồn.
 - **Kiểm tra:** `tests/test_warehouse.py` thêm 2 test: khóa ngoại `fact_qc`–`dim_sample`, cờ `qc_outlier` của TV2 trùng
   tầng cleansed (chỉ mẫu 21), và giả lập lô B4-CCG bị chặn thì 5 mẫu CCG không vào kho.
 
+## ADR-042 — Bộ truy vấn OLAP, `run_sql()`, hình F7 và F9 (công việc 2.3, tuần 3)
+- **Ngày:** 30/11/2026 · **Người quyết định:** TV3
+- **Bối cảnh:** tuần 3 của 2.3 cần bộ truy vấn OLAP cho dashboard và báo cáo, hình F7 (sơ đồ truy vết, ADR-051 chuyển mã
+  F7 cho TV3) và F9 (kết quả truy vấn OLAP). Dashboard và báo cáo cần chạy cùng một câu SQL, không chép lại chuỗi SQL.
+- **Quyết định:**
+  - `sql/03_slice_dice`, `04_rollup_mau` (`GROUP BY ROLLUP`, cột `muc_gop` = `grouping()`), `05_gen_theo_lop_nguon`
+    (drill-down một gen theo nguồn × lớp, tham số `$probe`), `06_truy_vet_mau` (drill-through một mẫu về lô và QC,
+    tham số `$sample_id`). Mỗi file một câu hỏi, ghi ở chú thích đầu file; danh mục trong `sql/README.md`.
+  - Thêm `run_sql(name, con=None, **params)` vào `src/warehouse.py`: đọc `sql/<name>.sql`, truyền tham số kiểu `$tên`
+    của DuckDB (không ghép chuỗi, tránh SQL injection từ ô nhập của dashboard). Không đổi tên hàm đã khóa.
+  - Hình vẽ ở file riêng `src/viz_warehouse.py` (ADR-014), dùng `FIG_STYLES`, màu và `save_figure` của `src/viz.py`.
+    Chạy `python -m src.viz_warehouse` sau `make warehouse`; chưa thêm vào `make figures` vì `Makefile` và `viz.py`
+    là file dùng chung (cần báo nhóm/TV6).
+  - **F7** (`F07_truy_vet_du_lieu`): mỗi tầng raw → standardized → cleansed → curated → kho → nơi dùng là một hộp; số
+    dòng × cột đọc từ file thật (`lineage_counts()`), không ghi tay; mũi tên ghi module và lệnh `make`. Hộp kho là màu
+    nhấn duy nhất (`#0072B2`).
+  - **F9** (`F09_olap_gen_theo_nguon`): kết quả `sql/05` cho gen AML và gen ALL có |SNR| cao nhất trong
+    `gene_ranking.csv` (38 mẫu train, 1.6): CST3 `M27891_at`, C-myb `U22376_cds2_s_at`. Trung bình ± SD theo nguồn × lớp,
+    số mẫu ở nhãn trục; cột St-Jude tô nền vì là nguồn duy nhất có cả hai lớp. Hiển thị dùng cả 72 mẫu, chỉ để mô tả.
+- **Kết quả:** CST3 chênh ALL − AML = −0,92 log10 trong St-Jude (−1,51 giữa DFCI và CALGB); C-myb chỉ +0,18 trong
+  St-Jude so với +0,65 giữa DFCI và CALGB. Chênh lệch tính gộp các lab có thể lẫn hiệu ứng lô, vì DFCI chỉ có ALL và
+  CALGB, CCG chỉ có AML; St-Jude chỉ có 3 + 5 mẫu nên đây là quan sát mô tả, không phải kiểm định.
+- **Kiểm tra:** `tests/test_warehouse.py::test_olap_queries` (số mẫu của từng truy vấn khớp Bảng 2.4, truy vết mẫu 21),
+  `tests/test_viz_warehouse.py` (số đếm của F7 đọc đúng từ file, đủ các tầng, chữ ≥ 10/16 pt; F9 đúng gen, đúng chiều).
+
 ## ADR-030 — Nhập theo lô và kiểm tra file mẫu mới (`src/ingest.py`, công việc 2.4)
 - **Ngày:** 12/11/2026 · **Người quyết định:** TV2
 - **Bối cảnh:** nhánh `2.4-ingest` (commit `7717555`) có `ingest_lots()` chia "lô" theo 4 file raw và
@@ -572,6 +597,7 @@ tái lập được và truy ngược về nguồn.
 | 18/11/2026 | 2.2: `marker_consistency` thêm kiểm định hoán vị trong lô (St-Jude p = 2/56 ≈ 0,036) và cột `batch_diff_sd` | ADR-052 | TV4 |
 | 15/11/2026 | 2.3 bản 1: kho DuckDB `golub.duckdb` (`fact_expression` dạng dài, `dim_sample`, `dim_gene`, `dim_batch`); `sql/01` khớp Bảng 2.4 | ADR-040 | TV3 |
 | 23/11/2026 | 2.3 bản 2: `dim_batch`, `fact_qc` (theo mẫu), `log_ingest` lấy từ `src/ingest.py`; chỉ nạp mẫu của lô đạt; `sql/02` chất lượng theo lô | ADR-041 | TV3 |
+| 30/11/2026 | 2.3 tuần 3: `sql/03`–`06` (slice/dice, roll-up, drill-down gen, truy vết mẫu), `run_sql()`, F7 sơ đồ truy vết, F9 gen dấu ấn theo nguồn × lớp | ADR-042 | TV3 |
 | 12/11/2026 | 2.4: bộ file lỗi mẫu sinh bằng code (`--demo`), F8 chất lượng theo lô, F10 bản cuối trên tầng curated theo style guide; mọi bước học chỉ dùng 38 mẫu huấn luyện | ADR-031 | TV2 |
 | 14/11/2026 | 2.5: Chú giải 50 gen đặc trưng phân biệt ALL/AML (`gene_annotations.csv`) theo hợp đồng ADR-051 | ADR-060 | TV5 |
 | 15/11/2026 | 2.5: Tái thiết kế trực quan hóa Golub et al. (1999) Fig 2, Fig 3A và Fig 4 (`src/viz_redesign.py`) | ADR-061 | TV5 |

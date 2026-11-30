@@ -7,6 +7,7 @@ Giao diện đã thống nhất, KHÔNG đổi tên khi chưa báo nhóm:
     WAREHOUSE_PATH            = data/warehouse/golub.duckdb  (không đưa lên Git)
     build_warehouse()         dựng lại kho từ các tầng Parquet
     connect(read_only=True)   -> kết nối duckdb để truy vấn
+    run_sql(name, **params)   -> DataFrame, chạy sql/<name>.sql (thêm ở tuần 3, ADR-042)
 Bảng: fact_expression, dim_sample, dim_gene, dim_batch, fact_qc (hai bảng cuối lấy từ TV2).
 Câu truy vấn OLAP để trong thư mục sql/.
 
@@ -43,6 +44,7 @@ except ModuleNotFoundError:  # chạy trực tiếp `python src/warehouse.py`
     from load import load_golub
 
 WAREHOUSE_PATH = DATA_DIR / "warehouse" / "golub.duckdb"
+SQL_DIR = DATA_DIR.parent / "sql"
 TABLES = ("fact_expression", "dim_sample", "dim_gene", "dim_batch", "fact_qc")
 
 
@@ -120,6 +122,16 @@ def connect(read_only: bool = True) -> duckdb.DuckDBPyConnection:
         raise FileNotFoundError(f"Chưa có {WAREHOUSE_PATH} — chạy `make warehouse` "
                                 "(Windows: python run_all.py warehouse) trước.")
     return duckdb.connect(str(WAREHOUSE_PATH), read_only=read_only)
+
+
+def run_sql(name: str, con: duckdb.DuckDBPyConnection | None = None, **params) -> pd.DataFrame:
+    """Chạy sql/<name>.sql trên kho, tham số `$tên` truyền qua keyword, ví dụ
+    run_sql("05_gen_theo_lop_nguon", probe="M23197_at")."""
+    sql = (SQL_DIR / f"{name.removesuffix('.sql')}.sql").read_text(encoding="utf-8")
+    if con is not None:
+        return con.execute(sql, params or None).df()
+    with connect() as c:
+        return c.execute(sql, params or None).df()
 
 
 if __name__ == "__main__":
