@@ -10,7 +10,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
@@ -27,6 +26,12 @@ def _note(df: pd.DataFrame) -> None:
     """Câu tóm tắt TV4 đặt sẵn trong attrs["note"] (đọc thay cho việc tự đọc số)."""
     if df.attrs.get("note"):
         st.info(df.attrs["note"], icon="ℹ️")
+
+
+@st.cache_data(show_spinner="Đang vẽ…")
+def _f4e_png() -> bytes:
+    """F4e (72 × 72, phân cụm) không đổi theo thao tác trên trang: vẽ một lần, lưu PNG."""
+    return charts.fig_png(viz.plot_sample_correlation(X, samples, mode="slide"))
 
 
 tab_gene, tab_rank, tab_batch, tab_pca, tab_corr = st.tabs(
@@ -183,9 +188,7 @@ with tab_pca:
 
 # ---- Tương quan giữa các mẫu (F04e, hàm của viz.py) ----
 with tab_corr:
-    fig = viz.plot_sample_correlation(X, samples, mode="slide")
-    st.pyplot(fig)
-    plt.close(fig)
+    st.image(_f4e_png(), width="content")
     st.caption("Ma trận tương quan Pearson giữa 72 mẫu (sau chuẩn hóa từng gen), sắp theo cây phân cụm. "
                "Thấy các nhóm bệnh nhân giống nhau.")
 

@@ -73,9 +73,17 @@ Bảng Okabe–Ito, an toàn với người mù màu.
 | F04a, F04b, F04c | Scree; PCA theo lớp và nhóm con; PCA/t-SNE/UMAP | TV6 | `src/viz.py` |
 | F04d | PCA tô theo nguồn và loại mô (batch effect) | TV1, vẽ lại TV6 (2.6) | `src/viz.py` (`plot_pca_batch`) |
 | F04e | Tương quan giữa các mẫu + phân cụm phân cấp | TV6 | `src/viz.py` |
-| F05–F09 | chưa có | | chờ giai đoạn 2 |
+| F05, F05b, F05c | Clustermap 50 gen; cụm trên PCA; SOM và ARI | TV5 | `notebooks/03_discovery.ipynb` |
+| F06, F06b, F06c | Neighborhood analysis; SNR | TV4 | `notebooks/04_de_genes.ipynb` (đang tên `F6_…`, đổi theo ADR-072) |
+| F06d–F06j | Volcano, biểu hiện gen, nhất quán St-Jude, độ tinh khiết, giới tính | TV4 | `src/viz_gene.py` (đang tên `gene_*`, đổi theo ADR-072) |
+| F07, F09 | Truy vết dữ liệu; kết quả truy vấn OLAP | TV3 | `src/viz_warehouse.py` |
+| F08 | Chất lượng theo lô | TV2 | `src/viz_ingest.py` |
 | F10 | Selection bias | TV2 | `src/evaluate.py` |
 | F11, F12 | Kết quả Golub 50 gen trên tập kiểm tra; PS theo nguồn | TV1 | `src/viz_golub.py` |
+| F13a, F13b, F13c | Thiết kế lại Fig. 2, Fig. 3A, Fig. 4 của bài báo | TV5 | `src/viz_redesign.py` (đang tên `F02_…`, `F03a_…`, đổi theo ADR-072) |
+| F14 | Phân tích lỗi (nếu giữ) | TV5 | `src/viz_redesign.py` (đang tên `F04_error_analysis`) |
+
+Mỗi mã chỉ dùng cho một hình (ADR-072). Hình mới lấy mã tiếp theo (F15…) hoặc thêm chữ vào mã của nhóm cùng câu hỏi; `python -m src.figure_audit` báo mã trùng, tên sai quy ước, thiếu bản slide và cỡ chữ khi in.
 
 Hình `F11_final_model_roc_cm_*` cũ (TV2, ROC + ma trận nhầm lẫn của pipeline minh họa) đã xóa ngày 29/11/2026 để không trùng mã F11; `plot_roc_cm()` vẫn còn trong `evaluate.py` nhưng chỉ vẽ để xem, không lưu file.
 
@@ -104,7 +112,10 @@ save_figure(fig, "F04x_ten_ngan", "report")                              # -> re
 - [ ] Nhãn trực tiếp ở nơi có thể; chỉ một màu nổi bật
 - [ ] Có đủ hai bản `_report` và `_slide`, đúng quy ước tên file
 
-## 7. Việc còn lại / không nhất quán cần xử lý ở công việc 2.6
+## 7. Kết quả rà checklist (2.6, tuần 4)
 
-- `F10` (TV2) đang dùng màu `#2b7bba`/`#c0392b`, chữ 9 pt (báo cáo) và 17 pt (slide): khác bảng ở mục 1–2. Sẽ chuyển sang `viz.py` (ADR-009).
-- ~~`F01`, `F04d` (TV1) vẽ rộng 10–11 in~~: đã vẽ lại bằng `viz.py` ở 2.6 tuần 2 (22/11), rộng 6,5 in; F04d đổi màu loại mô để không trùng màu St-Jude (ADR-070).
+Bảng đầy đủ: `docs/figure_checklist.md` (rà 02/12/2026, 36 file hình). Đo tự động: `python -m src.figure_audit`.
+
+- ~~`F10` (TV2) dùng màu riêng~~: đã chuyển sang `viz.py` (ADR-031).
+- ~~`F01`, `F04d` (TV1) vẽ rộng 10–11 in~~: đã vẽ lại bằng `viz.py` ở 2.6 tuần 2 (22/11), rộng 6,5 in; F04d đổi màu loại mô (ADR-070).
+- Còn phải sửa: F05, F05c, F13a–c, F14 (TV5); F06–F06c và đổi tên `gene_*` (TV4); tiêu đề F8, F10 (TV2). Chi tiết và hạn ở mục 4 của bảng checklist.

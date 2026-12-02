@@ -1,7 +1,9 @@
 """Kiểm tra dashboard (TV6, công việc 2.6) trên dữ liệu thật: 3 màn hình mở được, không lỗi, đúng số liệu của kho.
 
 Cần đã chạy `make data ingest warehouse` (kho data/warehouse/golub.duckdb) và `python -m src.ingest --demo`
-(file demo data/demo/). Thiếu thì test BÁO LỖI kèm lệnh cần chạy, không bỏ qua (cùng quy ước test_ingest.py).
+(file demo data/demo/). Kho và file demo là bước SAU `make data`, mà `make data` lại chạy toàn bộ tests/; vì vậy khi
+chưa có chúng, các test này được BỎ QUA kèm lý do và lệnh cần chạy (xem bằng `pytest -rs`), không báo failed ở bước 3
+của README. Đã có kho thì mọi lỗi đều báo bình thường.
 """
 from __future__ import annotations
 
@@ -28,9 +30,9 @@ PAGES = {
 @pytest.fixture(scope="module", autouse=True)
 def _need_data():
     if not WAREHOUSE_PATH.exists():
-        pytest.fail("Chưa có kho: chạy `python run_all.py data ingest warehouse` trước.")
+        pytest.skip("Chưa có kho (bước sau make data): chạy `python run_all.py ingest warehouse` rồi test lại.")
     if not (DEMO_DIR / "mau_hop_le_52.csv").exists():
-        pytest.fail("Chưa có file demo: chạy `python -m src.ingest --demo` trước.")
+        pytest.skip("Chưa có file demo: chạy `python -m src.ingest --demo` rồi test lại.")
 
 
 def _run(rel: str) -> AppTest:
