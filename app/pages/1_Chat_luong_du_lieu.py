@@ -10,7 +10,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import matplotlib.pyplot as plt  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from app.components import backend, charts, ui  # noqa: E402
@@ -48,6 +47,25 @@ k4.metric("Tỷ lệ giá trị âm", "—" if sel.empty else ui.fmt_pct(neg),
 st.caption("Lô = mọi mẫu của một phòng lab. Số lô đạt tính trên toàn bộ lô của các phòng lab đã chọn; "
            "các ô còn lại tính theo cả bộ lọc tập dữ liệu.")
 
+
+
+@st.cache_data(show_spinner="Đang vẽ…")
+def _f3_png(ids: tuple[int, ...]) -> bytes:
+    """F3 cho một tập mẫu; lưu PNG để các lần chạy lại trang (chọn file, đổi thẻ) không vẽ lại."""
+    s = samples.loc[list(ids)]
+    return charts.fig_png(viz.plot_box_per_sample(X.loc[s.index], s, mode="slide"))
+
+
+@st.cache_data(show_spinner="Đang vẽ…")
+def _f8_png(lab_list: tuple[str, ...], split: str | None) -> bytes | None:
+    """F8 (TV2) cho các phòng lab và tập đã chọn."""
+    qc = backend.sample_qc()
+    qc = qc[qc["source"].isin(lab_list) & ((qc["split"] == split) if split else True)]
+    if qc.empty:
+        return None
+    return charts.fig_png(plot_batch_quality(batches[batches["source"].isin(lab_list)], qc, mode="slide"))
+
+
 n_warn = len(warns[warns["source"].isin(labs)]) + int((sel_batches["status"] == "blocked").sum())
 tab_box, tab_lab, tab_warn, tab_up, tab_batch = st.tabs(
     ["Phân bố từng mẫu", "Chỉ số theo phòng lab", f"Cảnh báo ({n_warn})", "Tải mẫu mới", "Kiểm tra lô mới"])
@@ -57,9 +75,7 @@ with tab_box:
     if sel.empty:
         st.info("Không có mẫu nào khớp bộ lọc.")
     else:
-        fig = viz.plot_box_per_sample(X.loc[sel.index], sel, mode="slide")
-        st.pyplot(fig)
-        plt.close(fig)
+        st.image(_f3_png(tuple(int(i) for i in sel.index)), width="stretch")
         st.caption("Mỗi hộp là một chip (7129 gen, log10). Màu theo phòng lab, gạch chéo là AML. "
                    "Hộp lệch hẳn so với cùng nguồn là dấu hiệu chip hỏng hoặc phòng lab đo lệch.")
 
@@ -82,12 +98,9 @@ with tab_lab:
             "median_corr_other": st.column_config.NumberColumn("Tương quan với lô khác", format="%.3f"),
             "pct_negative": st.column_config.NumberColumn("Giá trị âm", format="percent"),
             "n_flagged": "Mẫu gắn cờ", "warnings": "Ghi chú khi nhập lô"})
-        qc = backend.sample_qc()
-        qc = qc[qc["source"].isin(labs) & (qc["split"] == split_val if split_val else True)]
-        if not qc.empty:
-            fig = plot_batch_quality(sel_batches, qc, mode="slide")
-            st.pyplot(fig)
-            plt.close(fig)
+        f8 = _f8_png(tuple(labs), split_val)
+        if f8 is not None:
+            st.image(f8, width="stretch")
             st.caption("Hình F8 (TV2): mỗi điểm là một mẫu, vạch đen là trung vị của lô; mẫu gắn cờ được khoanh tròn.")
 
 # ---- Danh sách cảnh báo ----

@@ -23,6 +23,17 @@ INK = viz.NEUTRAL                                        # màu nhấn trung tí
 GRID = viz.NEUTRAL_LIGHT
 
 
+def fig_png(fig, dpi: int = 150) -> bytes:
+    """Hình matplotlib → PNG (rồi đóng hình). Trang lưu PNG trong st.cache_data để mỗi lần Streamlit chạy lại
+    trang (chọn file, đổi bộ lọc) không phải vẽ lại F3/F8/F4e, mỗi hình mất 1–3 giây."""
+    import io
+    import matplotlib.pyplot as plt
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    return buf.getvalue()
+
+
 def scale(col: str) -> alt.Scale:
     """Thang màu của một cột (class, subtype, source, tissue) lấy từ viz.COLOR_MAPS."""
     m = viz.COLOR_MAPS[col]

@@ -566,6 +566,20 @@ tái lập được và truy ngược về nguồn.
 - **Hệ quả:** `tests/test_app_smoke.py` chạy trên dữ liệu thật (23 test), cần đã dựng kho và sinh file demo; thiếu thì
   báo lỗi kèm lệnh, không bỏ qua (cùng quy ước `test_ingest.py`).
 
+## ADR-072 — Rà checklist hình; mỗi mã hình chỉ một hình; công cụ đo tự động (công việc 2.6)
+- **Ngày:** 02/12/2026 · **Người đề xuất / quyết định:** TV6 (quản lý style guide, ADR-014)
+- **Bối cảnh:** rà 36 file trong `results/figures/` theo checklist style guide mục 6: 17 đạt, 8 phải sửa, 7 chỉ thiếu
+  mã, 4 hình nháp giai đoạn 1 không dùng. Mã F02, F03(a), F04 bị dùng cho cả hình EDA và hình thiết kế lại của 2.5,
+  nên câu "xem F02" trong báo cáo chỉ tới ba file. Hình `gene_*` (TV4) và `F6_*` chưa theo quy ước tên.
+- **Quyết định:**
+  - Mỗi mã chỉ một hình. Hình thiết kế lại của bài báo là nhóm F13 (F13a Fig. 2, F13b Fig. 3A, F13c Fig. 4); phân tích
+    lỗi là F14 nếu giữ; hình gen khác biệt của TV4 nối vào nhóm F06 (F06d–F06j). Bảng mã đầy đủ ở style guide mục 4.
+  - Theo ADR-014 TV6 không sửa file của người khác: TV6 lập bảng (`docs/figure_checklist.md`) và giao việc; chủ hình
+    tự sửa và đổi tên.
+  - Thêm `src/figure_audit.py` (`python -m src.figure_audit`) đo những mục đo được: đủ hai bản, dpi, bề rộng in thật và
+    cỡ chữ ước tính khi chèn vào trang, tên file, mã trùng. Lệch kích thước dưới 3% (do `bbox_inches="tight"`) coi như đạt.
+- **Hệ quả:** sau khi các bạn sửa, chạy lại `python -m src.figure_audit` và cập nhật bảng checklist trước buổi tập 04/12.
+
 ## Nhật ký nhanh (mục 5.2 kế hoạch)
 
 | Ngày | Quyết định | Lý do | Người quyết định |
@@ -603,3 +617,4 @@ tái lập được và truy ngược về nguồn.
 | 15/11/2026 | 2.5: Tái thiết kế trực quan hóa Golub et al. (1999) Fig 2, Fig 3A và Fig 4 (`src/viz_redesign.py`) | ADR-061 | TV5 |
 | 29/11/2026 | Xóa hình `F11_final_model_roc_cm_*` (TV2) để mã F11 chỉ dùng cho hình kết quả Golub trên tập kiểm tra (TV1, `src/viz_golub.py`); `plot_roc_cm()` chỉ vẽ để xem, không lưu file | ADR-009 | TV1 |
 | 29/11/2026 | 2.6: dashboard đọc kho DuckDB và hàm thật của TV1/TV2/TV4, bỏ dữ liệu giả; mẫu mới threshold + log10 trước khi lên PCA | ADR-071 | TV6 |
+| 02/12/2026 | 2.6: rà checklist 36 hình (17 đạt); mỗi mã một hình, đổi mã hình 2.5 sang F13, gen sang F06d–j; thêm `src/figure_audit.py` | ADR-072 | TV6 |
