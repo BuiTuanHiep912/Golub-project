@@ -8,3 +8,7 @@ K-Means,4,-,0.4260 ± 0.1074,0.0776 ± 0.0045,72 mẫu; 10 seed
 SOM (1x2 grid),2,0.5939 ± 0.3835,-,-,38 mẫu train; 10 seed; bài báo ARI ≈ 0.609
 SOM (1x2 grid),2,0.4947 ± 0.2870,-,-,72 mẫu; 10 seed
 SOM (2x2 grid),4,-,0.3720 ± 0.0940,-,72 mẫu; 10 seed
+"Hierarchical (1-r, average)",3,-,-0.0049,0.1511,72 mẫu; bổ sung k=3; tất định
+"Hierarchical (1-r, complete)",3,-,0.4253,0.1062,72 mẫu; bổ sung k=3; tất định
+K-Means,3,-,0.3219 ± 0.1159,0.0859 ± 0.0021,72 mẫu; bổ sung k=3; 10 seed
+SOM (1x3 grid),3,-,0.4117 ± 0.0889,-,72 mẫu; bổ sung k=3; 10 seed
